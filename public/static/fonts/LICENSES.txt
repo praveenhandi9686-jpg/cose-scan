@@ -1,0 +1,4 @@
+== space-grotesk: Copyright 2020 The Space Grotesk Project Authors (https://github.com/f
+== jetbrains-mono: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/
+== nunito: Copyright 2014 The Nunito Project Authors (https://github.com/googlefo
+== caveat: Copyright 2014 The Caveat Project Authors (https://github.com/googlefo
