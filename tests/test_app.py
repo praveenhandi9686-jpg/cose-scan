@@ -295,3 +295,7 @@ def test_fonts_vibe_script_and_no_neon_leftovers(client):
     html = client.get("/").get_data(as_text=True)
     assert "/static/js/vibe.js" in html and "fx.js" not in html and 'id="fx"' not in html and html.count('data-vibe="zine"') == 2   # menu + login corner picker
     assert client.get("/static/js/fx.js").status_code == 404
+
+def test_google_site_verification(client):
+    r = client.get("/googlefe2b0fe8298fb6ab.html")
+    assert r.status_code == 200 and r.get_data(as_text=True).strip() == "google-site-verification: googlefe2b0fe8298fb6ab.html"

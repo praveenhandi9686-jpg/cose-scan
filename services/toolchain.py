@@ -1,6 +1,6 @@
 """Language toolchains: finds the compilers/interpreters installed on THIS computer, runs programs in every supported
 language, and collects real compiler diagnostics for the reviewer. Never used on public hosting (see runner.enabled())."""
-import functools, os, re, shutil, subprocess, sys, tempfile, time
+import functools, glob, os, re, shutil, subprocess, sys, tempfile, time
 
 EXE = ".exe" if os.name == "nt" else ""
 CAP = 20000
@@ -24,10 +24,37 @@ HINT = {"javascript": "Install Node.js from https://nodejs.org and restart CodeS
 _s = lambda x: x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
 
 def hosted(): return bool(os.getenv("VERCEL") or os.getenv("RENDER"))
+@functools.lru_cache(maxsize=1)
+def _extra_path():
+    if os.name != "nt": return ""
+    dirs = []
+    git = shutil.which("git")
+    if git:
+        root = os.path.dirname(os.path.dirname(git))
+        dirs += [os.path.join(root, "bin"), os.path.join(root, "usr", "bin")]
+    home, local = os.path.expanduser("~"), os.getenv("LOCALAPPDATA", "")
+    pf, pfx = os.getenv("ProgramFiles", r"C:\Program Files"), os.getenv("ProgramFiles(x86)", r"C:\Program Files (x86)")
+    dirs += [
+        os.path.join(pf, "Git", "bin"), os.path.join(pf, "nodejs"), os.path.join(pf, "Go", "bin"),
+        os.path.join(pf, "LLVM", "bin"), os.path.join(pf, "Rust", "bin"), os.path.join(pf, "PHP"),
+        os.path.join(home, ".cargo", "bin"), os.path.join(home, "scoop", "shims"),
+        os.path.join(local, "Microsoft", "WinGet", "Links"),
+        r"C:\msys64\ucrt64\bin", r"C:\msys64\mingw64\bin", r"C:\Ruby33-x64\bin", r"C:\Ruby32-x64\bin", r"C:\php",
+    ]
+    for pat in (os.path.join(pf, "Eclipse Adoptium", "jdk*", "bin"), os.path.join(pf, "Java", "jdk*", "bin"),
+                os.path.join(pf, "Microsoft", "jdk*", "bin"), os.path.join(pfx, "kotlinc", "bin")):
+        dirs += sorted(glob.glob(pat), reverse=True)
+    return os.pathsep.join(d for d in dict.fromkeys(dirs) if os.path.isdir(d))
+
 def which(*names):
     for n in names:
         p = shutil.which(n)
         if p: return p
+    extra = _extra_path()
+    if extra:
+        for n in names:
+            p = shutil.which(n, path=extra)
+            if p: return p
     return None
 
 def limits(cpu):
@@ -44,7 +71,8 @@ def step_env(d):
 
 @functools.lru_cache(maxsize=32)
 def version(exe):
-    flag = ["-version"] if os.path.basename(exe).split(".")[0] in ("java", "javac", "kotlinc") else ["version"] if os.path.basename(exe).startswith("go") else ["--version"]
+    base = os.path.basename(exe).split(".")[0].lower()
+    flag = ["-version"] if base in ("java", "javac", "kotlinc") else ["version"] if base.startswith("go") else ["/?"] if base == "csc" else ["--version"]
     try:
         r = subprocess.run([exe] + flag, capture_output=True, text=True, timeout=15, input="")
         if r.returncode != 0: return ""
@@ -209,7 +237,7 @@ def diagnostics(lang, src):
     """-> (diagnostics, info). Real compiler errors/warnings if the language's compiler is installed; else ([], why-skipped)."""
     info = {"ran": False}
     if not checks_enabled(): info["skipped"] = "disabled (hosted deployment or COMPILER_CHECKS=false)"; return [], info
-    with tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         cp = check_plan(lang, d, src)
         if cp is None: info["skipped"] = "no compiler/checker installed for this language"; return [], info
         argv, rx = cp; t = time.time()
@@ -234,7 +262,7 @@ def status():
     from parsing import engine_for
     out = {}
     for lang in LANG_KEY:
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             if lang in ("html", "css"): steps, miss = [("preview", ["preview"], 0)], None
             else: steps, miss = plan(lang, d, "")
             cp = None if lang in ("html", "css") else check_plan(lang, tempfile.mkdtemp(dir=d), "")

@@ -21,7 +21,7 @@ def run_code(lang, src, timeout=5):
     if lang == "css": return {"kind": "preview", "html": css_demo(src)}
     if lang not in toolchain.NAMES: return {"kind": "unsupported", "message": f"Running {lang} is not supported."}
     if not enabled(): return {"kind": "disabled", "message": "Running code is disabled on this deployment for security." if toolchain.hosted() else "Code execution is turned off. Set ENABLE_CODE_EXECUTION=true in .env to enable it (only on a machine you trust)."}
-    with tempfile.TemporaryDirectory() as d:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         steps, missing = toolchain.plan(lang, d, src)
         if missing: return {"kind": "missing", "message": f"Running {toolchain.NAMES[lang]} needs {missing[0]} on this computer. {missing[1]}".strip()}
         return toolchain.run_steps(steps, d, timeout)

@@ -101,6 +101,8 @@ def create_app(test_config=None):
 
     @app.get("/")
     def index(): return render_template("index.html")
+    @app.get("/googlefe2b0fe8298fb6ab.html")
+    def google_verification(): return Response("google-site-verification: googlefe2b0fe8298fb6ab.html", mimetype="text/html")
     @app.get("/api/health")
     def health(): return jsonify(success=True, status="ok")
 

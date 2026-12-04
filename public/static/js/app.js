@@ -787,11 +787,16 @@ async function loadTools() {
         el("td", { textContent: v.name }),
         el("td", { textContent: v.engine }),
         el("td", { className: v.check ? "ok" : "muted", textContent: v.check || "—" }),
-        el("td", { className: v.run ? "ok" : "no", textContent: v.run ? `✓ ${v.run_tool}${v.version ? " (" + v.version + ")" : ""}` : "✗ " + v.hint })
+        el("td", { className: v.run ? "ok" : "muted", title: v.run ? "" : v.hint },
+          v.run
+            ? `✓ ${v.run_tool}${v.version ? " (" + v.version + ")" : ""}`
+            : el("span", {}, "Optional — not installed ", el("small", { className: "muted", textContent: `(${v.hint})` }))
+        )
       )
     );
     box.append(el("details", { className: "card dbg" },
       el("summary", { textContent: `Toolchain Matrix (${d.hosted ? "hosted" : "local"} · execution ${d.execution_enabled ? "enabled" : "disabled"} · compiler checks ${d.compiler_checks ? "enabled" : "disabled"} · Python ${d.python})` }),
+      el("p", { className: "muted", style: "margin:8px 0 4px", textContent: "Static code review works for all 17 languages without external compilers. Local compilers/runtimes are only needed for Run & Output and live compiler diagnostics." }),
       el("div", { style: "overflow-x:auto" },
         el("table", { className: "tools" },
           el("tr", {}, ...["Language", "Review engine", "Compiler check", "Run"].map(t => el("th", { textContent: t }))),
